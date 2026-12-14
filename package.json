@@ -1,0 +1,16 @@
+{
+  "devDependencies": {
+    "@tailwindcss/cli": "^4.3.5",
+    "tailwindcss": "^4.3.5"
+  },
+  "private": true,
+  "scripts": {
+    "css": "tailwindcss -i web/input.css -o web/tailwind.css --minify",
+    "test": "node scripts/library.mjs test",
+    "start": "node scripts/library.mjs serve"
+  },
+  "dependencies": {
+    "@huggingface/tokenizers": "^0.2.0",
+    "onnxruntime-node": "^1.22.0"
+  }
+}

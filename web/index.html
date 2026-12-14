@@ -1,0 +1,86 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>异人志 · 游戏资料库</title>
+<link rel="stylesheet" href="/tailwind.css">
+<main class="mx-auto max-w-7xl px-4 py-6 sm:px-8 lg:px-12 lg:py-9"><header class="flex flex-wrap items-center justify-between gap-4"><strong>异人志 <small>／ 游戏资料库</small></strong><div class="flex w-full max-w-lg items-center gap-2"><input class="min-w-0 flex-1" type=search id=q placeholder="输入问题，或用空格组合关键词" aria-label="全文搜索"><button id="helpButton" aria-haspopup="dialog" aria-controls="help">说明</button></div></header><nav></nav><div id=hero></div><section id=examples></section><section id=filters class=bar></section><div id=out>正在读取索引…</div><footer>异人之下　/　非官方资料整理　·　含原作剧透　·　测试资料请留意复核日期</footer></main><dialog id="help" aria-labelledby="helpTitle">
+<button class="close" id="helpClose" autofocus>关闭 ×</button>
+<small>资料库 / 搜索</small>
+<h1 id="helpTitle">搜索使用说明</h1>
+<p>输入后自动搜索全部栏目。先查原文。长句未命中时，结合别称、筛选条件和本地语义相似度查找。</p>
+<h2>点击示例，直接试搜</h2>
+<section id="trySearch"></section>
+<h2>想找得更准？</h2>
+<p>用空格分隔必须同时出现的关键词，例如「冯宝宝 职场 喜剧」。还可以在结果中按人物、分类、来源和版本筛选。</p>
+<p>“待复核”按复核日期判断，暂时没有到期攻略时会显示零条。</p>
+<p><span id="mode"></span> 相似度仅供参考，人物动机请核对原文。复杂问题可拆成短句，或交给 Codex 结合资料写稿。清空输入框即可返回首页。</p>
+</dialog><dialog id=detail></dialog>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const pages=['首页','人物图鉴','世界观百科','关系图谱','攻略中心','剧情时间线','资料来源']
+let all=[],list=[],page=0,seq=0,root='冯宝宝',opts={},historyStack=[]
+const get=t=>all.find(x=>x.title===t),btn=t=>'<button data-t="'+esc(t)+'">'+esc(t)+'</button>',unique=x=>[...new Set(x)],adj=t=>unique([...(get(t)?.links||[]),...all.filter(d=>d.links.includes(t)).map(d=>d.title)]).filter(get)
+const flag=d=>d.stale?' · 待复核':d.type==='名场面与梗'?d.taken?' · 已使用':' · 未使用':''
+function cards(data){return '<div class=shelf>'+data.map((d,i)=>'<button style="--i:'+i+'" class=card data-t="'+esc(d.title)+'">'+(d.portrait?'<div class=face><img loading=lazy src="'+esc(d.portrait.src)+'" alt="'+esc(d.title)+'头像"></div>':d.group?'<i class=seal>'+esc(d.title[0])+'</i>':'')+'<small>'+esc([d.type,d.group||d.version||d.kind].join(' / ')+flag(d))+'</small><b>'+esc(d.title)+'</b><span>'+esc(d.body.split('\n').filter(l=>l&&!l.startsWith('#')&&!l.startsWith('|')).join(' ').slice(0,100))+'</span></button>').join('')+'</div>'}
+const samples=['嘴上嫌麻烦却总替别人收拾残局的人','冯宝宝 防反','王也和诸葛青有哪些共同剧情','八奇技','哪些攻略需要复核']
+const help=$('#help')
+$('#trySearch').innerHTML=samples.map(x=>'<button data-ask="'+x+'">'+x+'</button>').join('')
+$('#helpButton').onclick=()=>{help.showModal();help.scrollTop=0}
+$('#helpClose').onclick=()=>closePanel(help)
+help.oncancel=e=>{e.preventDefault();closePanel(help)}
+function render(){
+$('nav').innerHTML=pages.map((p,i)=>'<button data-page="'+i+'" class="'+(page===i?'on':'')+'">'+p+'</button>').join('')
+let search=$('#q').value.trim(),home=!page&&!search
+$('#hero').innerHTML=home?'<div class=hero><div><small>卷一　／　异人之下</small><h1>查人物、世界观与游戏攻略</h1>'+all.length+' 篇资料　·　'+all.filter(x=>x.group).length+' 位人物　·　'+all.filter(x=>x.type==='游戏攻略').length+' 篇攻略<br><button data-page="5">查看剧情时间线 ↗</button> '+btn('游戏速览')+'</div></div>':'<h1>'+ (search?'全库搜索':pages[page])+'</h1>'
+$('#examples').innerHTML=page===0?(search?'<small>'+esc($('#mode').textContent)+'</small>':'')+['冯宝宝 防反','王也和诸葛青有哪些共同剧情','八奇技'].map(x=>'<button data-ask="'+x+'">'+x+'</button>').join(''):''
+let data=list.filter(d=>[true,!!d.group,d.file.startsWith('knowledge/')&&!['人物档案','游戏攻略','版本与活动'].includes(d.type),true,['游戏攻略','版本与活动','人物档案'].includes(d.type)&&(!d.group||d.game!=='待考证'),d.type==='剧情时间线',['素材','来源'].includes(d.type)][page])
+let filter=(k,label,v)=>'<select aria-label="'+label+'" data-opt="'+k+'"><option value="">'+label+'</option>'+unique(v.filter(Boolean)).map(x=>'<option '+(opts[k]===x?'selected':'')+'>'+esc(x)+'</option>').join('')+'</select>'
+$('#filters').innerHTML=home?'':page===3?filter('root','中心节点',all.filter(d=>d.file.startsWith('knowledge/')).map(d=>d.title)):Object.entries({type:'分类',group:'阵营',tags:'标签 / 玩法',version:'版本',kind:'来源属性',person:'人物',state:'使用与复核'}).map(([k,v])=>{let values=data.flatMap(d=>k==='person'?d.links.filter(t=>get(t)?.group):k==='state'?flag(d).slice(3):d[k]);return values.some(Boolean)?filter(k,v,values):''}).join('')
+if(page===3){
+let nodes=adj(root).filter(t=>get(t).file.startsWith('knowledge/')).slice(0,12)
+let pts=nodes.map((t,i)=>[400+288*Math.cos(6.283*i/nodes.length),242+196*Math.sin(6.283*i/nodes.length),t])
+$('#out').innerHTML='<svg viewBox="0 0 800 490">'+pts.map(([x,y])=>'<line x1="400" y1="242" x2="'+x+'" y2="'+y+'" stroke="#49736d"/>').join('')+[[400,242,root],...pts].map(([x,y,t],i)=>'<g data-node="'+esc(t)+'" transform="translate('+x+' '+y+')"><rect x="-78" y="-21" width="156" height="42" rx="6" fill="'+(i?'#203b3b':'#6f5333')+'"/><text text-anchor="middle" y="6" fill="white">'+esc(t.slice(0,10))+'</text></g>').join('')+'</svg><section>'+btn(root)+'<small>点击图中节点切换中心 · 连线表示资料关联 · 图示前 12 项</small></section><h2>全部关联</h2>'+cards(adj(root).map(get));return}
+data=data.filter(d=>Object.entries(opts).every(([k,v])=>!v||(k==='person'?d.links.includes(v)||d.title===v:k==='state'?flag(d).endsWith(v):k==='tags'?d.tags.includes(v):d[k]===v)))
+if(page===5||opts.type==='剧情时间线')data.sort((a,b)=>a.order-b.order)
+$('#out').innerHTML=home?'<h2>资料导览</h2>'+cards(['游戏速览','异人','终局测试'].map(get).filter(Boolean))+'<h2>最近更新</h2>'+cards([...all].sort((a,b)=>b.mtime-a.mtime).slice(0,8)):'<small>'+data.length+' 条结果</small>'+(data.length?cards(data):'<p>试试简化问题，或输入「人物名 关键词」。</p>')
+}
+function openDoc(t){
+let d=get(t);if(!d)return
+let table=false,html=''
+for(let l of d.body.split('\n')){
+ if(l.startsWith('|')){
+ if(!table)html+='<div class=scroll><table>'
+ table=true;if(!l.startsWith('|---'))html+='<tr>'+l.slice(1,-1).split('|').map(x=>'<td>'+esc(x)+'</td>').join('')+'</tr>'
+ }else{if(table)html+='</table></div>';table=false
+ if(l.startsWith('## '))html+='<h2>'+esc(l.slice(3))+'</h2>';else if(l&&!l.startsWith('# '))html+='<p>'+esc(l)+'</p>'}
+}
+if(table)html+='</table></div>'
+let dia=$('#detail')
+dia.innerHTML='<button class=close data-close>关闭 ×</button>'+(historyStack.length?'<button data-back>← 返回</button> ':'')+'<small>'+esc(d.type+' / '+d.kind+flag(d))+'</small><h1>'+esc(t)+'</h1><em>'+esc([d.version,d.platform,d.published&&'发布 '+d.published,d.checked&&'核对 '+d.checked,d.review&&'复核 '+d.review,d.media,d.timecode,d.rights,...d.tags].filter(Boolean).join(' · '))+'</em>'+html+(d.url&&/^https?:\/\//.test(d.url)?'<a href="'+esc(d.url)+'" target=_blank rel=noreferrer>打开原始资料 ↗</a>':'')+(d.sources.length?'<h2>依据</h2><section>'+d.sources.map(btn).join('')+'</section>':'')+'<h2>相关条目</h2><section>'+adj(t).map(btn).join('')+'</section><footer>'+esc(d.file)+'<br>'+new Date(d.mtime).toLocaleString()+'</footer>'
+if(d.portrait)dia.querySelector('h1').insertAdjacentHTML('beforebegin','<aside class=portrait><img alt="'+esc(t)+'" src="'+esc(d.portrait.src)+'"><a target="_blank" rel="noreferrer" href="'+esc(d.portrait.source)+'">腾讯图片来源 ↗</a></aside>')
+dia.dataset.current=t;dia.showModal();dia.scrollTop=0
+}
+async function search(){
+let n=++seq,v=$('#q').value.trim()
+let rows=v?await fetch('/api?ask=1&q='+encodeURIComponent(v)).then(r=>r.json()):all
+if(n===seq){list=rows;render()}
+}
+function go(i){page=i;$('#q').value='';opts=i===3?{root}:{};search()}
+document.onclick=e=>{
+let b=e.target.closest('button,g');if(!b)return;let d=b.dataset
+if(d.ask){if(help.open){help.close();$('#q').focus()}$('#q').value=d.ask;$('#q').oninput()}
+if(d.page)go(+d.page)
+if(d.node){root=d.node;go(3)}
+if(d.t){if($('#detail').open)historyStack.push($('#detail').dataset.current);else historyStack=[];openDoc(d.t)}
+if('close'in d)closePanel()
+if('back'in d)openDoc(historyStack.pop())
+}
+function closePanel(dia=$('#detail')){
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches)return dia.close()
+ if(dia.classList.contains('closing'))return
+ dia.classList.add('closing')
+ setTimeout(()=>{dia.close();dia.classList.remove('closing')},145)
+}
+$('#detail').oncancel=e=>{e.preventDefault();closePanel()}
+let debounce
+$('#filters').onchange=e=>{let k=e.target.dataset.opt;opts[k]=e.target.value;if(k==='root')root=opts[k]||'冯宝宝';render()}
+$('#q').oninput=()=>{page=0;opts={};seq++;clearTimeout(debounce);debounce=setTimeout(search,125)}
+fetch('/api').then(r=>{$('#mode').textContent=r.headers.get('X-Semantic')==='ready'?'本地 BGE 已就绪 · 原文优先，语义补充':'全文与规则检索 · 向量服务未启用';return r.json()}).then(x=>{all=x;search()}).catch(()=>$('#out').textContent='索引加载失败，请重新启动资料库。')
+</script></html>
