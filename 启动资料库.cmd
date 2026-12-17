@@ -1,9 +1,8 @@
 @echo off
+chcp 65001 >nul
 cd /d "%~dp0"
+title 异人志 - 本地资料库
 where node >nul 2>&1 || set "PATH=%USERPROFILE%\.cache\codex-runtimes\codex-primary-runtime\dependencies\node\bin;%PATH%"
-node scripts/library.mjs build
-if errorlevel 1 goto fail
-start "" http://127.0.0.1:17826
+set "YIREN_OPEN=1"
 node scripts/library.mjs serve
-:fail
-pause
+if errorlevel 1 pause

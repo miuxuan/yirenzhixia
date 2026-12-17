@@ -76,3 +76,5 @@ select{max-width:100%}
  dialog.closing,dialog.closing::backdrop{animation:veil .14s ease-in reverse both}
 }
 @media(prefers-reduced-motion:reduce){*,*::after{transition:none!important;animation:none!important}}
+
+.event{display:grid;text-align:left;width:100%;gap:4px;margin:10px 0;border-left:3px solid #548f86!important}.event b{font-size:17px}.event span{font-size:13px;color:#acbfbc}.event:hover{border-left-color:#dbba7d!important}

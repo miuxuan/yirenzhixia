@@ -1,0 +1,4 @@
+faster-whisper==1.2.1
+imageio-ffmpeg==0.8.2
+yt-dlp==2026.12.12
+Pillow==13.0.0

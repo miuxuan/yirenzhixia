@@ -2,9 +2,11 @@
 
 面向中文读者的非官方资料索引，围绕腾讯魔方《异人之下》整理游戏机制、人物、门派和原作背景。含剧情剧透。网页仅监听本机，Markdown 是可维护的数据源，SQLite 索引可以随时重建。
 
-**首版收录 102 篇知识条目、65 条来源记录。** 人物收录不代表已在游戏中实装。现有攻略主要对应终局测试，缺少客户端实测的部分已标注，不能直接当作正式服结论。
+**当前收录 172 篇知识条目（含 36 条官网事件和 33 个视频片段）、67 条来源记录。** 人物收录不代表已在游戏中实装。现有攻略主要对应终局测试，缺少客户端实测的部分已标注，不能直接当作正式服结论。
 
 [游戏速览](knowledge/00-基础资料/游戏速览.md) · [核验记录](docs/核验说明.md) · [检索设计](docs/检索与维护.md) · [来源目录](sources/)
+
+[CLI 使用手册](docs/CLI使用手册.md) · [Windows 一键启动](启动资料库.cmd)
 
 ## 快速开始
 
@@ -23,7 +25,7 @@ node scripts/library.mjs serve
 
 - 首页的搜索框支持单字、关键词和短问题。点击「说明」查看例子。空格表示多个词都要出现，如「冯宝宝 防反」。
 - 人物图鉴按阵营筛选。无本地头像时显示姓氏占位。详情页提供出处和关联条目。
-- 世界观百科包括术语、能力、门派与地点。关系图谱按文档引用连线，不推断敌友。剧情时间线按叙事顺序排列。
+- 世界观百科包括术语、能力、门派与地点。关系图谱按文档引用连线，不推断敌友。剧情时间线分为官网年表、视频年表和编辑篇章概览。按年份、人物、关联词条或原标篇章筛选，跨年区间含首尾。
 - 攻略中心按人物、玩法和版本筛选。上海时间到达 review 日期时标注待复核，未过期不等于已实测。
 - 资料来源提供参考链接。社区整理、分析推测与官方信息须分别核查，搜索相关性不等于证据等级。
 
@@ -57,12 +59,15 @@ yirenzhixia/
 │   ├── 07-版本与活动/               # 6 篇开服、安装、账号与测试资料
 │   ├── 09-场景与地点/               # 龙虎山、地铁站
 │   ├── 10-文化与典故/               # 作品设定与现实文化的边界
-│   └── 11-角色招式/                 # 21 个形态，136 条招式记录（含同名）
+│   ├── 11-角色招式/                 # 21 个形态，136 条招式记录（含同名）
+│   └── 12-视频年表/                  # 社区解说时间码与官网对照
+├── data/异人档案时间线原数据.json      # 官网事件快照，保留原字段与顺序
 ├── sources/                        # 来源卡片、URL、核对日期
 ├── assets/portraits/index.json      # 头像出处映射，不含原图
 ├── docs/                           # 核验记录、检索与维护说明
 ├── scripts/
 │   ├── library.mjs                 # 读取、校验、全文索引、HTTP 与测试
+│   ├── timeline.mjs                # 加载年表、映射标题与人物关联
 │   ├── queries.json                # 固定查询与目标标题
 │   └── semantic.mjs                # 本地分词、ONNX 推理、向量缓存
 ├── web/
@@ -110,6 +115,39 @@ review: "2026-12-17"
 
 ## 可选组件
 
+### 《异人之下》小程序与官网只读 SDK
+
+独立模块位于 [sdk/yrzx](sdk/yrzx/)，不随资料库启动。接口字段、调用示例和复验记录见[小程序接口文档](docs/异人之下小程序接口文档.md)。使用 Node.js 22 或更高版本，在项目根目录运行以下命令。
+
+```powershell
+# 离线测试
+node --test sdk/yrzx/index.test.mjs
+# 联网抽测公开接口并检查年表兼容性
+node sdk/yrzx/verify.mjs
+```
+
+联网调用日志追加到本机 `sdk/yrzx/logs/calls.jsonl`，不提交 Git。退出码为 1 时查看控制台和日志，区分请求失败、版本列表为空和年表键冲突。验证命令不会导入数据。
+
+游戏正式上线前保持独立。上线后核对官方公告和适用版本，重新验证接口、处理冲突并保留日志，再单独执行入库流程。
+
+### 视频阅读与 Cookie
+
+双击 [看视频.cmd](看视频.cmd)，粘贴抖音或 B 站 HTTPS 视频链接，也可输入本地媒体文件的完整路径。生成后会在浏览器中打开离线播放器。首次配置、分镜与字幕操作见 [视频阅读说明](docs/视频阅读.md)。
+
+### 本地搜索精排
+
+安装 npm 依赖后，把 [Xenova/bge-reranker-base](https://huggingface.co/Xenova/bge-reranker-base/tree/main) 的 tokenizer.json、tokenizer_config.json、onnx/model_quantized.onnx 放到同一个 models/bge-reranker-base/ 目录。它与 onnx/ 下的向量模型用途不同。语义检索有多个候选且原文没有直接命中时，按需加载模型，在前五项中结合精排和原始得分排序。首次搜索需要加载时间，进程退出后释放内存。可设置环境变量 YIREN_RERANK=0 关闭。结果标有「精排」才表示实际经过模型。
+
+### 本地视频与音频转写
+
+将 [Turbo CTranslate2 模型](https://huggingface.co/mobiuslabsgmbh/faster-whisper-large-v3-turbo/tree/main) 的 model.bin、config.json、tokenizer.json、preprocessor_config.json 和 vocabulary.json 放在 models/faster-whisper-large-v3-turbo/。用 Python 3.12 在独立环境中运行 python -m pip install -r scripts/requirements-media.txt。已配置的 Windows 环境可直接使用下面的命令。
+
+~~~powershell
+& .\.local-tools\whisper\Scripts\python.exe scripts/transcribe.py "D:\视频\教学.mp4" --device cpu
+~~~
+
+支持本地媒体文件，默认中文并带游戏术语提示。自动模式会探测 GPU 库，CPU 使用 INT8 和四线程。可用 --prompt "冯宝宝、张楚岚、炁体源流" 提供术语。输出在 database/transcripts/，包括带时间码的 SRT 与分段 JSON。同名文件不会覆盖，重跑时可用 --out 指定新目录。核对游戏专名、时间码和版本后再整理进知识库。转写进程结束即释放模型，网页不加载 Whisper。
+
 **本地语义搜索**　安装依赖 npm ci。进入 [Xenova/bge-small-zh-v1.5](https://huggingface.co/Xenova/bge-small-zh-v1.5/tree/main)，将仓库 onnx 子目录里的 model_quantized.onnx 和根目录的 tokenizer.json、tokenizer_config.json 放在本项目同一个 onnx 目录中。运行 build，确认输出 BGE 本地索引，再启动服务。首次计算后按内容哈希复用。缺少模型或运行库时自动回退到全文和规则检索。
 
 **头像**　仅在拥有使用权限时，将对应图片保存为 assets/portraits/人物名.png，并核对 index.json 中的来源。网页默认不从外部加载头像。
@@ -127,3 +165,5 @@ review: "2026-12-17"
 |旧资料底稿、空占位文件、编辑器配置、环境变量和密钥|避免混入未核实资料、本机路径与敏感信息|
 
 本项目与游戏官方无隶属关系。作品名称、角色和外部图片等权利归各自权利人。来源链接仅供核验，不代表获得转载许可。
+
+年表来自用户提供的官网 JSON，按原数组次序导入，年份与 iSort 组成事件键。原文保留在 JSON，短标题在 scripts/timeline.mjs 中维护。替换文件后运行 build、test 并重启服务。

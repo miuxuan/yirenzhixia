@@ -1,0 +1,7 @@
+{
+  "douyin": { "cookies": ".secrets/douyin.cookies.txt" },
+  "bilibili": { "cookies": ".secrets/bilibili.cookies.txt" },
+  "framesPerMinute": 8,
+  "maxFrames": 96,
+  "transcribe": true
+}

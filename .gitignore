@@ -27,3 +27,11 @@ Thumbs.db
 
 /packages/agent-browser-main/
 /.local-tools/
+/.secrets/
+/config/video.local.json
+/config/servers.json
+/.tunnel/
+**/*cookies*.txt
+**/*cookies*.json
+/video-library/
+/config/models.json
